@@ -296,7 +296,8 @@ The residue actually used for each role in each state, with the offset and how i
 |---|---|---|
 | F1_landmark_summary | *r*, *h* and φ of every landmark (plotted point) in the static structures, one sub-row per enzyme | Colour and marker = enzyme; large filled = global minimum, small = local minima, hollow = docking |
 | F2_unrolled_cylinder | The cylinder cut open: φ against *h*, colour = *r*, static structures | Common *h* axis in all panels; the cut is placed in the widest empty sector of φ |
-| F3_GaMD_&lt;enzyme&gt; | The landmarks of one enzyme along its trajectory (all, or those in `F3_landmarks`), with the static states on top | Top view and (*r*, *h*) view |
+| F2_unrolled_cylinder_GaMD_&lt;enzyme&gt; | The same view for the trajectory of one enzyme | Subsampled frames and median (circular mean for φ); the cut is `phi_cut` if set |
+| F3_GaMD_&lt;enzyme&gt; | The pocket landmarks of one enzyme along its trajectory (all, or those in `F3_landmarks`), with the static states on top | Top view and (*r*, *h*) view |
 | F4_pistacking_HisB2 | The L-Tyr ring on HisB2, seen perpendicular to HisB2 (section 7.3) | Arrow = shift of the L-Tyr centre in the HisB2 plane; dotted circle = 2 Å offset limit |
 
 **50 % and 90 % regions.** The points are binned in a 2D histogram, smoothed with a Gaussian kernel (σ = 1.4 bins),

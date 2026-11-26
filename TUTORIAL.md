@@ -276,7 +276,7 @@ bash tools/run_gamd_per_enzyme.sh ScTYR      # one enzyme
 When each enzyme was run on its own, combine the runs to draw F4 with all the enzymes:
 
 ```bash
-python3 tools/combine_runs.py SOLARIS_GaMD_ScTYR SOLARIS_GaMD_VvTYR ... --out SOLARIS_GaMD_family
+python3 tools/combine_runs.py SOLARIS_GaMD/* --out SOLARIS_GaMD_family
 python3 solaris.py examples/TYR_GaMD.json --out SOLARIS_GaMD_family --figures-only
 ```
 

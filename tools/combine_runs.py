@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Combine the tables of several SOLARIS runs (for example one GaMD run per enzyme) into one output folder, so that
-the family figures (F2_unrolled_cylinder_GaMD, F4) can be drawn with all the enzymes together:
+Combine the tables of several SOLARIS runs (for example one GaMD run per enzyme, as written by
+tools/run_gamd_per_enzyme.sh) into one output folder, so that F4 can be drawn with all the enzymes together:
 
-    python3 tools/combine_runs.py SOLARIS_GaMD_ScTYR SOLARIS_GaMD_VvTYR ... --out SOLARIS_GaMD_family
+    python3 tools/combine_runs.py SOLARIS_GaMD/* --out SOLARIS_GaMD_family
     python3 solaris.py examples/TYR_GaMD.json --out SOLARIS_GaMD_family --figures-only
 
 Each input is an output folder of solaris.py (the one that holds tables/). Tables are concatenated row by row;

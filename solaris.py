@@ -1088,19 +1088,6 @@ def fig_landmark_summary(long_df, landmark_order, path, dpi, r_min, seam=None):
     plt.close(fig)
 
 
-def traj_centres(d, r_min):
-    """One row per enzyme, trajectory and landmark: median h and r, circular mean and SD of phi (frames with
-    r >= r_min only), and p10/p90 of h."""
-    out = []
-    for (sy, st, lab), g in d.groupby(["system", "state", "landmark"], sort=False):
-        gp = g[g["r"] >= r_min]
-        mu, sd = circ_stats(gp["phi"]) if len(gp) >= 0.5 * len(g) and len(gp) else (np.nan, np.nan)
-        out.append({"system": sy, "state": st, "landmark": lab, "category": "GaMD", "phi": mu, "phi_sd": sd,
-                    "h": g["h"].median(), "h10": g["h"].quantile(0.1), "h90": g["h"].quantile(0.9),
-                    "r": g["r"].median()})
-    return pd.DataFrame(out)
-
-
 def fig_unrolled_cylinder(long_df, landmark_order, path, dpi, r_min, r_color=R_COLOR, seam=None, traj=False,
                           n_points=N_POINTS, title=None):
     """phi vs h for every pocket landmark; marker = enzyme, colour = r. All panels share the h axis, so a
@@ -1108,7 +1095,6 @@ def fig_unrolled_cylinder(long_df, landmark_order, path, dpi, r_min, r_color=R_C
     Trajectory (traj=True, one enzyme per figure): subsampled frames as small points and the median position over
     the frames (circular mean for phi) as a large marker. Frames at r < r_min have no defined phi and are left out."""
     d = long_df[long_df["plot"]]
-    centres = traj_centres(d[~d["landmark"].str.startswith("L-Tyr")], r_min) if traj else None
     panels = [p for p in panels_for(d, landmark_order) if not p.startswith("L-Tyr")]
     if not panels:
         return
@@ -1121,22 +1107,22 @@ def fig_unrolled_cylinder(long_df, landmark_order, path, dpi, r_min, r_color=R_C
     nrow = math.ceil(len(panels) / ncol)
     fig, axes = plt.subplots(nrow, ncol, figsize=(5.4 * ncol, 4.2 * nrow), squeeze=False, sharey=True)
     for ax, lab in zip(axes.flat, panels):
-        for (sy, st), g in dd[dd["landmark"] == lab].groupby(["system", "state"], sort=False):
-            g = g[g["r"] >= r_min]
+        for sy, g_all in dd[dd["landmark"] == lab].groupby(["system", "state"], sort=False):
+            sy = sy[0]
+            g = g_all[g_all["r"] >= r_min]
             if g.empty:
                 continue
-            xs = unwrap(g["phi"], seam)
             if traj:
                 t = thin_frames(g, n_points)
                 ax.scatter(unwrap(t["phi"], seam), t["h"], c=t["r"], cmap="viridis", norm=norm, s=12,
                            marker=marker_for(sy, systems), alpha=0.55, linewidths=0, zorder=3, rasterized=True)
-                c = centres[(centres["system"] == sy) & (centres["state"] == st) & (centres["landmark"] == lab)]
-                if len(c) and np.isfinite(c["phi"].iloc[0]):
-                    ax.scatter(unwrap(c["phi"], seam), c["h"], c=c["r"], cmap="viridis", norm=norm, s=110,
+                if len(g) >= 0.5 * len(g_all):  # median over all frames; phi (circular mean) where it is defined
+                    ax.scatter(unwrap(circ_stats(g["phi"])[0], seam), [g_all["h"].median()],
+                               c=[g_all["r"].median()], cmap="viridis", norm=norm, s=110,
                                marker=marker_for(sy, systems), edgecolors="black", linewidths=1.4, zorder=5)
                 continue
             sty = state_style(g["category"].iloc[0])
-            ax.scatter(xs, g["h"], c=g["r"], cmap="viridis", norm=norm, s=85,
+            ax.scatter(unwrap(g["phi"], seam), g["h"], c=g["r"], cmap="viridis", norm=norm, s=85,
                        marker=marker_for(sy, systems), edgecolors=sty["edge"], linewidths=sty["lw"], zorder=4)
         ax.axhline(0, lw=0.6, color="0.7")
         for nm, ang in (("CuA", 0.0), ("CuB", 180.0)):
@@ -1184,8 +1170,8 @@ def fig_traj_enzyme(system, long_df, landmark_order, path, dpi, systems, n_point
     if only:
         panels = [p for p in only if p in panels]
         d = d[d["landmark"].isin(panels)]
-        if not panels:
-            return
+    if not panels:
+        return
     lim = max(6.0, float(np.nanpercentile(np.abs(d[["x", "y"]].to_numpy()), 99.5)) + 1.5)
     hmin, hmax = float(np.nanpercentile(d["h"], 0.5)) - 1, float(np.nanpercentile(d["h"], 99.5)) + 1
     rmax = float(np.nanpercentile(d["r"], 99.5)) + 1
@@ -1323,7 +1309,8 @@ def fig_pistacking(geo, df, path, dpi, traj=False):
              Line2D([0], [0], color=grey, lw=0.8, alpha=0.6, label="L-Tyr, local min. / docking (dotted)")]
     h += [Line2D([0], [0], marker="o", ls="None", ms=5, mfc=OH_COLOR, mec="none", label="OH"),
           Patch(fc=HIS_FC, ec="0.3", lw=1.1, label="HisB2"),
-          Line2D([0], [0], color=INK, lw=1.1, marker=">", ms=5, label="offset" + (" (median)" if traj else "")),
+          Line2D([0], [0], color=INK, lw=1.1, marker=">", ms=5,
+                 label="shift of the L-Tyr centre" + (" (median)" if traj else "")),
           Line2D([0], [0], color="0.75", lw=0.7, ls=(0, (2, 2)), label=f"offset limit ({STACK_OFFSET:g} Å)")]
     axes.flat[len(systems)].legend(handles=h, loc="center left", frameon=False, fontsize=8.5)
     fig.suptitle("L-Tyr ring stacked on HisB2 (view perpendicular to HisB2)" + (" · GaMD" if traj else ""),

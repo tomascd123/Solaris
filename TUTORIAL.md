@@ -204,7 +204,7 @@ Standard PDB names (CA, CZ, OH…) are also recognised.
 | `r_min_phi` | 2.5 | points closer than this to the axis (Å) are not drawn in φ |
 | `r_color` | [0, 12] | colour scale of *r* in F2, fixed so runs are comparable |
 | `points_per_trajectory` | 400 | frames drawn per trajectory (all frames are used in the tables) |
-| `F3_landmarks` | all | landmarks drawn in F3, in this order; pocket labels plus `"L-Tyr OH"` and `"L-Tyr ring"` |
+| `F3_landmarks` | all | pocket landmarks drawn in F3, in this order (the L-Tyr is not drawn in F3) |
 | `dpi` | 300 | figure resolution |
 
 ## 4. Check residues and numbering
@@ -273,6 +273,13 @@ bash tools/run_gamd_per_enzyme.sh            # all enzymes
 bash tools/run_gamd_per_enzyme.sh ScTYR      # one enzyme
 ```
 
+When each enzyme was run on its own, combine the runs to draw F4 with all the enzymes:
+
+```bash
+python3 tools/combine_runs.py SOLARIS_GaMD_ScTYR SOLARIS_GaMD_VvTYR ... --out SOLARIS_GaMD_family
+python3 solaris.py examples/TYR_GaMD.json --out SOLARIS_GaMD_family --figures-only
+```
+
 Notes:
 
 - Periodic boundaries are handled: the site is rebuilt around CuA with the minimum-image convention, so the
@@ -297,7 +304,7 @@ examples/output_static/
 │   └── pistack_geometry.csv
 └── figures/
     ├── F1_landmark_summary.png
-    ├── F2_unrolled_cylinder.png
+    ├── F2_unrolled_cylinder.png / F2_unrolled_cylinder_GaMD_<enzyme>.png
     ├── F3_GaMD_<enzyme>.png
     └── F4_pistacking_HisB2.png / F4_pistacking_HisB2_GaMD.png
 ```
@@ -348,8 +355,13 @@ and `L.` (substrate). For example `Conserved_Glu.TIP.h`, `Gatekeeper.dr` or `L.d
 - **F2_unrolled_cylinder**: the cylinder cut open (φ vs *h*), colour = *r*, static structures. All panels share
   the *h* axis, so a conserved residue looks as tight as it is next to a variable one. The cut is placed
   automatically in the widest empty sector.
+- **F2_unrolled_cylinder_GaMD_&lt;enzyme&gt;**: the same view for the trajectory of one enzyme: subsampled frames
+  as small points (colour = *r*) and the median position over the frames as a large marker (circular mean for φ).
+  Frames at *r* < `r_min_phi` have no defined φ and are left out; if they are more than half of the frames, the
+  median is not drawn. `phi_cut` in the JSON fixes the cut of the cylinder, so that the figures of different
+  enzymes can be compared side by side.
 - **F3_GaMD_&lt;enzyme&gt;**: the landmarks of one enzyme along its trajectory (regions holding 50 % and 90 % of
-  the frames, subsampled frames and median), with the static states on top. `F3_landmarks` chooses which
+  the frames, subsampled frames and median), with the static states on top; the L-Tyr is not drawn. `F3_landmarks` chooses which
   landmarks are drawn; all by default. The fluctuation of each landmark is in `landmark_dispersion.csv`.
 - **F4_pistacking_HisB2**: the L-Tyr ring seen perpendicular to HisB2, one panel per enzyme. The arrow is the
   shift of the L-Tyr ring centre in the HisB2 plane and the dotted circle the 2 Å offset limit.

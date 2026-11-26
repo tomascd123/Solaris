@@ -2,6 +2,7 @@
   "output_dir": "SOLARIS_GaMD",
   "dpi": 300,
   "r_min_phi": 2.5,
+  "phi_cut": 230,
   "r_color": [
     0,
     12
@@ -9,8 +10,7 @@
   "points_per_trajectory": 400,
   "F3_landmarks": [
     "Carboxylate_anchor",
-    "Gatekeeper",
-    "L-Tyr ring"
+    "Gatekeeper"
   ],
   "ligand": {
     "resname": "TY1",

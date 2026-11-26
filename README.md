@@ -64,6 +64,7 @@ bash tools/run_gamd_per_enzyme.sh                           # GaMD trajectories,
 
 `tools/renumber_like_docking.py` renumbers minimised structures so that they share the residue numbering of the
 docking structure of the same enzyme.
+`tools/combine_runs.py` joins the tables of several runs (e.g. one GaMD per enzyme) to draw F4 with all the enzymes.
 
 ## Configuration
 
@@ -95,7 +96,7 @@ One JSON file (see `examples/`); paths are relative to it.
 - **State names** set the category: `global*`, `local*`, `docking*`, and `gamd*`/`md*`/`traj*` for trajectories.
 - **Ligand and peroxide** residue and atom names can be set globally, per enzyme or per state (`ligand`, `peroxide`).
 - Other keys: `dpi`, `r_color` (colour scale of *r* in F2), `points_per_trajectory` (frames drawn per trajectory),
-  `F3_landmarks` (landmarks drawn in F3, in order, e.g. `["Gatekeeper", "L-Tyr ring"]`; all by default),
+  `F3_landmarks` (pocket landmarks drawn in F3, in order, e.g. `["Carboxylate_anchor", "Gatekeeper"]`; all by default),
   `tip_atoms` (per enzyme), `start`/`stop`/`stride` (per trajectory).
 
 ## Output
@@ -114,6 +115,7 @@ A reference output for the example structures is in `examples/output_static/`.
 | `tables/family_dispersion.csv` | spread of each landmark within enzymes (pooled) and between enzymes |
 | `figures/F1_landmark_summary.png` | *r*, *h* and φ of every landmark across the family (static structures) |
 | `figures/F2_unrolled_cylinder.png` | φ vs *h* per landmark, colour = *r*, common *h* axis (static structures) |
+| `figures/F2_unrolled_cylinder_GaMD_<enzyme>.png` | the same for the trajectory of one enzyme: subsampled frames and median |
 | `figures/F3_GaMD_<enzyme>.png` | the landmarks of one enzyme along its trajectory (`F3_landmarks`) |
 | `figures/F4_pistacking_HisB2.png` | L-Tyr ring over HisB2, one panel per enzyme (GaMD: % of frames stacked) |
 | `SUMMARY.md` | checks, residues used and key values per state |

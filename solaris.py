@@ -996,11 +996,12 @@ def frame_label(step):
     return f"GaMD frame (1 every {step})" if step > 1 else "GaMD frame"
 
 
-def family_legend(fig, systems, cats):
+def family_legend(fig, systems, cats, extra=()):
     h = [Line2D([0], [0], marker=marker_for(s, systems), ls="None", ms=8, mfc="white", mec="black", label=s)
          for s in systems]
     h += [Line2D([0], [0], marker="o", ls="None", ms=8, mfc="0.75", mec=state_style(c)["edge"], mew=2.0,
                  label=STATE_LABEL[c]) for c in ("global", "local", "docking", "other") if c in cats]
+    h += list(extra)
     fig.legend(handles=h, loc="upper left", bbox_to_anchor=(0.93, 0.92), frameon=True, fontsize=8,
                title="TYR / state", title_fontsize=9)
 
@@ -1087,10 +1088,27 @@ def fig_landmark_summary(long_df, landmark_order, path, dpi, r_min, seam=None):
     plt.close(fig)
 
 
-def fig_unrolled_cylinder(long_df, landmark_order, path, dpi, r_min, r_color=R_COLOR, seam=None):
-    """phi vs h for every pocket landmark in the static structures; marker = enzyme, colour = r. All panels share
-    the h axis, so a conserved residue looks as tight as it is next to a variable one."""
+def traj_centres(d, r_min):
+    """One row per enzyme, trajectory and landmark: median h and r, circular mean and SD of phi (frames with
+    r >= r_min only), and p10/p90 of h."""
+    out = []
+    for (sy, st, lab), g in d.groupby(["system", "state", "landmark"], sort=False):
+        gp = g[g["r"] >= r_min]
+        mu, sd = circ_stats(gp["phi"]) if len(gp) >= 0.5 * len(g) and len(gp) else (np.nan, np.nan)
+        out.append({"system": sy, "state": st, "landmark": lab, "category": "GaMD", "phi": mu, "phi_sd": sd,
+                    "h": g["h"].median(), "h10": g["h"].quantile(0.1), "h90": g["h"].quantile(0.9),
+                    "r": g["r"].median()})
+    return pd.DataFrame(out)
+
+
+def fig_unrolled_cylinder(long_df, landmark_order, path, dpi, r_min, r_color=R_COLOR, seam=None, traj=False,
+                          n_points=N_POINTS, title=None):
+    """phi vs h for every pocket landmark; marker = enzyme, colour = r. All panels share the h axis, so a
+    conserved residue looks as tight as it is next to a variable one. Static: one marker per structure.
+    Trajectory (traj=True, one enzyme per figure): subsampled frames as small points and the median position over
+    the frames (circular mean for phi) as a large marker. Frames at r < r_min have no defined phi and are left out."""
     d = long_df[long_df["plot"]]
+    centres = traj_centres(d[~d["landmark"].str.startswith("L-Tyr")], r_min) if traj else None
     panels = [p for p in panels_for(d, landmark_order) if not p.startswith("L-Tyr")]
     if not panels:
         return
@@ -1103,12 +1121,22 @@ def fig_unrolled_cylinder(long_df, landmark_order, path, dpi, r_min, r_color=R_C
     nrow = math.ceil(len(panels) / ncol)
     fig, axes = plt.subplots(nrow, ncol, figsize=(5.4 * ncol, 4.2 * nrow), squeeze=False, sharey=True)
     for ax, lab in zip(axes.flat, panels):
-        for (sy, _), g in dd[dd["landmark"] == lab].groupby(["system", "state"], sort=False):
+        for (sy, st), g in dd[dd["landmark"] == lab].groupby(["system", "state"], sort=False):
             g = g[g["r"] >= r_min]
             if g.empty:
                 continue
+            xs = unwrap(g["phi"], seam)
+            if traj:
+                t = thin_frames(g, n_points)
+                ax.scatter(unwrap(t["phi"], seam), t["h"], c=t["r"], cmap="viridis", norm=norm, s=12,
+                           marker=marker_for(sy, systems), alpha=0.55, linewidths=0, zorder=3, rasterized=True)
+                c = centres[(centres["system"] == sy) & (centres["state"] == st) & (centres["landmark"] == lab)]
+                if len(c) and np.isfinite(c["phi"].iloc[0]):
+                    ax.scatter(unwrap(c["phi"], seam), c["h"], c=c["r"], cmap="viridis", norm=norm, s=110,
+                               marker=marker_for(sy, systems), edgecolors="black", linewidths=1.4, zorder=5)
+                continue
             sty = state_style(g["category"].iloc[0])
-            ax.scatter(unwrap(g["phi"], seam), g["h"], c=g["r"], cmap="viridis", norm=norm, s=85,
+            ax.scatter(xs, g["h"], c=g["r"], cmap="viridis", norm=norm, s=85,
                        marker=marker_for(sy, systems), edgecolors=sty["edge"], linewidths=sty["lw"], zorder=4)
         ax.axhline(0, lw=0.6, color="0.7")
         for nm, ang in (("CuA", 0.0), ("CuB", 180.0)):
@@ -1131,20 +1159,28 @@ def fig_unrolled_cylinder(long_df, landmark_order, path, dpi, r_min, r_color=R_C
     fig.subplots_adjust(left=0.06, right=0.86, bottom=0.09, top=0.9, wspace=0.3, hspace=0.5)
     cb = fig.colorbar(ScalarMappable(norm=norm, cmap="viridis"), cax=fig.add_axes([0.885, 0.25, 0.012, 0.5]))
     cb.set_label("r (Å)", fontsize=9)
-    family_legend(fig, systems, set(d["category"]))
+    if traj:
+        family_legend(fig, systems, set(), [
+            Line2D([0], [0], marker="o", ls="None", ms=4, mfc="0.6", mec="none", alpha=0.7,
+                   label=frame_label(frame_step(d, n_points))),
+            Line2D([0], [0], marker="o", ls="None", ms=9, mfc="0.75", mec="black", mew=1.4, label="median")])
+        fig.suptitle(title or "Unrolled cylinder · GaMD", fontsize=11, fontweight="bold", y=0.97)
+    else:
+        family_legend(fig, systems, set(d["category"]))
     fig.savefig(path, dpi=dpi, bbox_inches="tight")
     plt.close(fig)
 
 
 def fig_traj_enzyme(system, long_df, landmark_order, path, dpi, systems, n_points=N_POINTS, only=None):
-    """Landmarks of one enzyme along its trajectory, with the static structures on top: all of them, or those
-    listed in `only` (in that order)."""
+    """Pocket landmarks of one enzyme along its trajectory (the L-Tyr is not drawn), with the static structures on
+    top: all of them, or those listed in `only` (in that order)."""
     d = long_df[(long_df["system"] == system) & long_df["plot"]]
     traj = d[d["kind"] == "trajectory"]
     if traj.empty:
         return
     thin = thin_frames(traj, n_points)
-    panels = panels_for(d, landmark_order)
+    panels = [p for p in panels_for(d, landmark_order) if not p.startswith("L-Tyr")]
+    d = d[d["landmark"].isin(panels)]
     if only:
         panels = [p for p in only if p in panels]
         d = d[d["landmark"].isin(panels)]
@@ -1307,7 +1343,7 @@ def make_figures(out, cfg, df, long_df, landmark_order, dpi, r_min_phi, geo_df=N
         if not pocket.empty:
             seam = auto_seam(pocket["phi"].dropna())
     # figures of earlier versions, no longer drawn
-    for old in ("F1_landmark_summary_GaMD.png", "F2_unrolled_cylinder_GaMD.png"):
+    for old in ("F1_landmark_summary_GaMD.png",):
         (figdir / old).unlink(missing_ok=True)
     for old in ("F1_per_landmark", "F1_per_landmark_GaMD"):
         if (figdir / old).is_dir():
@@ -1320,6 +1356,13 @@ def make_figures(out, cfg, df, long_df, landmark_order, dpi, r_min_phi, geo_df=N
         fig_unrolled_cylinder(static, landmark_order, figdir / "F2_unrolled_cylinder.png", dpi, r_min_phi,
                               r_color=r_color, seam=seam)
         fig_landmark_summary(static, landmark_order, figdir / "F1_landmark_summary.png", dpi, r_min_phi, seam)
+    traj_long = long_df[long_df["kind"] == "trajectory"] if not long_df.empty else long_df
+    (figdir / "F2_unrolled_cylinder_GaMD.png").unlink(missing_ok=True)
+    cut = float(cfg["phi_cut"]) if "phi_cut" in cfg else seam
+    for sy in (traj_long["system"].unique() if not traj_long.empty else []):
+        fig_unrolled_cylinder(traj_long[traj_long["system"] == sy], landmark_order,
+                              figdir / f"F2_unrolled_cylinder_GaMD_{sy}.png", dpi, r_min_phi, r_color=r_color,
+                              seam=cut, traj=True, n_points=n_pts, title=f"{sy} · unrolled cylinder · GaMD")
     for kind, sfx in (("structure", ""), ("trajectory", "_GaMD")):
         f4 = figdir / f"F4_pistacking_HisB2{sfx}.png"
         f4.unlink(missing_ok=True)
@@ -1328,7 +1371,7 @@ def make_figures(out, cfg, df, long_df, landmark_order, dpi, r_min_phi, geo_df=N
                            traj=kind == "trajectory")
     f3_only = cfg.get("F3_landmarks")
     if f3_only:
-        known = set(landmark_order) | {"L-Tyr OH", "L-Tyr ring"}
+        known = set(landmark_order)
         unknown = [lab for lab in f3_only if lab not in known]
         if unknown:
             print(f"[WARN] F3_landmarks: {', '.join(unknown)} not among the landmarks ({', '.join(sorted(known))})")
